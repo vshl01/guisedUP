@@ -1,0 +1,71 @@
+# Render Blueprint — one-click deploy of the Guised Up backend.
+#
+# Provisions:
+#   - a managed Postgres 16 database (pgvector is enabled by the migration)
+#   - the Laravel API as a Docker web service, with embeddings IN-PROCESS
+#     (EMBEDDING_DRIVER=local) so there is no separate Python service.
+#
+# To deploy: push this repo to GitHub, then in Render → "New +" → "Blueprint"
+# and point it at the repo. After the first deploy, set APP_URL (see DEPLOY.md).
+
+databases:
+  - name: guisedup-db
+    databaseName: guisedup
+    user: guisedup
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: guisedup-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile.render
+    dockerContext: ./backend
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      # Paste the generated key in the Render dashboard (sync:false = prompt me).
+      # Generate one with:  echo "base64:$(openssl rand -base64 32)"
+      - key: APP_KEY
+        sync: false
+      # Set this to your service URL after the first deploy
+      # (e.g. https://guisedup-api.onrender.com).
+      - key: APP_URL
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      # Embeddings run inside Laravel — no Python service to deploy.
+      - key: EMBEDDING_DRIVER
+        value: local
+      # Seed the 4 demo users + posts on first deploy (idempotent). Flip to
+      # "false" once you have real data.
+      - key: SEED_DEMO
+        value: "true"
+      # --- Database, wired from the managed Postgres above ------------------
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_HOST
+        fromDatabase:
+          name: guisedup-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: guisedup-db
+          property: port
+      - key: DB_DATABASE
+        fromDatabase:
+          name: guisedup-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: guisedup-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: guisedup-db
+          property: password

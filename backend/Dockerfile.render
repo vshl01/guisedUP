@@ -1,0 +1,35 @@
+# Production image for Render — Laravel API with embeddings running in-process
+# (EMBEDDING_DRIVER=local), so there is NO separate Python service to deploy.
+#
+# Render injects $PORT at runtime; we bind the server to it. Migrations run on
+# every deploy (idempotent), and demo data is seeded once if SEED_DEMO=true.
+FROM php:8.4-cli-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libpq-dev libzip-dev libonig-dev unzip git \
+    && docker-php-ext-install pdo_pgsql pgsql bcmath zip mbstring \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+
+# Install PHP deps first for layer caching (no dev deps in production).
+COPY composer.json composer.lock ./
+RUN composer install --no-interaction --no-scripts --prefer-dist --no-dev --optimize-autoloader
+
+COPY . .
+RUN composer dump-autoload --optimize
+
+# Render's default internal port; the platform overrides $PORT at runtime.
+ENV PORT=10000
+EXPOSE 10000
+
+# Boot: cache config/routes, migrate (idempotent), optionally seed demo data,
+# then serve on the port Render gives us.
+CMD ["sh", "-c", "\
+  php artisan config:clear && \
+  php artisan migrate --force && \
+  if [ \"$SEED_DEMO\" = \"true\" ]; then php artisan db:seed --force || true; fi && \
+  php artisan serve --host=0.0.0.0 --port=${PORT:-10000} \
+"]

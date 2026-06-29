@@ -8,8 +8,15 @@ import type {FeedResponse, SearchResponse} from './types';
  * Android emulator must use the 10.0.2.2 alias. Override with API_BASE_URL if
  * you run on a physical device (point it at your machine's LAN IP).
  */
-const DEFAULT_BASE =
+// ⬇️ DEPLOY: set this to your live HTTPS API once the backend is on Render
+// (e.g. 'https://guisedup-api.onrender.com'). Leave empty to use the local
+// emulator URLs below during development.
+const PRODUCTION_API_URL = '';
+
+const LOCAL_BASE =
   Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
+
+const DEFAULT_BASE = PRODUCTION_API_URL || LOCAL_BASE;
 
 export let API_BASE_URL = DEFAULT_BASE;
 
