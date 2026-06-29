@@ -1,5 +1,5 @@
-import {Platform} from 'react-native';
-import type {FeedResponse, SearchResponse} from './types';
+import { Platform } from 'react-native';
+import type { FeedResponse, Me, SearchResponse } from './types';
 
 /**
  * Thin API client for the Guised Up backend.
@@ -11,12 +11,13 @@ import type {FeedResponse, SearchResponse} from './types';
 // ⬇️ DEPLOY: set this to your live HTTPS API once the backend is on Render
 // (e.g. 'https://guisedup-api.onrender.com'). Leave empty to use the local
 // emulator URLs below during development.
-const PRODUCTION_API_URL = '';
+const PRODUCTION_API_URL = 'https://guisedup-api.onrender.com';
 
 const LOCAL_BASE =
   Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
 
-const DEFAULT_BASE = PRODUCTION_API_URL || LOCAL_BASE;
+// Strip any trailing slash so `${API_BASE_URL}/api/...` never doubles up.
+const DEFAULT_BASE = (PRODUCTION_API_URL || LOCAL_BASE).replace(/\/$/, '');
 
 export let API_BASE_URL = DEFAULT_BASE;
 
@@ -44,7 +45,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        ...(authToken ? {Authorization: `Bearer ${authToken}`} : {}),
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         ...(init.headers ?? {}),
       },
     });
@@ -55,7 +56,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(
+      res.status,
+      body?.message ?? `Request failed (${res.status})`,
+    );
   }
   return res.json() as Promise<T>;
 }
@@ -67,35 +71,59 @@ export const api = {
    * the session here. Defaults to the seeded "alex" user.
    */
   async login(email = 'alex@guisedup.test', password = 'password') {
-    const res = await request<{token: string}>('/api/login', {
+    const res = await request<{ token: string }>('/api/login', {
       method: 'POST',
-      body: JSON.stringify({email, password}),
+      body: JSON.stringify({ email, password }),
     });
     setAuthToken(res.token);
     return res.token;
+  },
+
+  /** The authenticated user — powers the Profile screen. */
+  me() {
+    return request<{user: Me}>(`/api/me`);
   },
 
   feed(page: number) {
     return request<FeedResponse>(`/api/feed?page=${page}`);
   },
 
+  /** A single user's own posts (newest first) — powers the profile posts list. */
+  userPosts(userId: number, page = 1) {
+    return request<FeedResponse>(`/api/users/${userId}/posts?page=${page}`);
+  },
+
+  /** Create a post; the backend auto-generates its embedding + authenticity score. */
+  createPost(body: string, imageUrl?: string | null, hasFilter = false) {
+    return request<{ post: { id: number } }>(`/api/posts`, {
+      method: 'POST',
+      body: JSON.stringify({
+        body,
+        ...(imageUrl ? { image_url: imageUrl } : {}),
+        has_filter: hasFilter,
+      }),
+    });
+  },
+
   search(query: string) {
-    return request<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}`);
+    return request<SearchResponse>(
+      `/api/search?q=${encodeURIComponent(query)}`,
+    );
   },
 
   react(postId: number) {
     return request<void>(`/api/interactions`, {
       method: 'POST',
-      body: JSON.stringify({post_id: postId, type: 'reaction'}),
+      body: JSON.stringify({ post_id: postId, type: 'reaction' }),
     });
   },
 
   view(postId: number) {
     return request<void>(`/api/interactions`, {
       method: 'POST',
-      body: JSON.stringify({post_id: postId, type: 'view'}),
+      body: JSON.stringify({ post_id: postId, type: 'view' }),
     });
   },
 };
 
-export {ApiError};
+export { ApiError };

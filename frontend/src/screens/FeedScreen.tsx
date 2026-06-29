@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   FlatList,
+  Pressable,
   RefreshControl,
   StatusBar,
   StyleSheet,
@@ -13,13 +14,17 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {api} from '../api/client';
-import {colors, shadow, spacing, type} from '../theme';
+import {colors, radius, shadow, spacing, type} from '../theme';
 import {useFeed} from '../hooks/useFeed';
 import {PostCard} from '../components/PostCard';
 import {SearchBar} from '../components/SearchBar';
 import {StateView} from '../components/StateView';
 import {FeedSkeleton} from '../components/Skeleton';
-import type {Post} from '../api/types';
+import {Composer} from '../components/Composer';
+import {Toast} from '../components/Toast';
+import {Avatar} from '../components/Avatar';
+import {ProfileScreen} from './ProfileScreen';
+import type {Author, Me, Post} from '../api/types';
 
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<Post>);
 
@@ -40,6 +45,32 @@ export function FeedScreen() {
 
   // Posts we've already logged a "view" for this session (feeds relationship depth).
   const viewedRef = useRef<Set<number>>(new Set());
+
+  // Current user (for the header avatar) + whichever profile is open (yours or
+  // another person's, tapped from a post).
+  const [me, setMe] = useState<Me | null>(null);
+  const [profileView, setProfileView] = useState<{
+    profile: Me | Author | null;
+    isSelf: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (feed.status === 'ready' && !me) {
+      api.me().then(res => setMe(res.user)).catch(() => {});
+    }
+  }, [feed.status, me]);
+
+  const openAuthorProfile = useCallback((author: Author) => {
+    setProfileView({profile: author, isSelf: false});
+  }, []);
+
+  // Confirmation toast after composing a post.
+  const [toast, setToast] = useState<string | null>(null);
+  const handlePosted = useCallback(() => {
+    // Your own posts don't appear in your "Real Connections" feed by design,
+    // so confirm success explicitly, then refresh so any new connection content shows.
+    setToast('Posted — it’ll show in your connections’ feeds');
+    feed.refresh();
+  }, [feed]);
 
   const runSearch = useCallback(async (q: string) => {
     const trimmed = q.trim();
@@ -102,9 +133,14 @@ export function FeedScreen() {
 
   const renderItem = useCallback(
     ({item, index}: {item: Post; index: number}) => (
-      <PostCard post={item} index={index} onReact={feed.react} />
+      <PostCard
+        post={item}
+        index={index}
+        onReact={feed.react}
+        onOpenProfile={openAuthorProfile}
+      />
     ),
-    [feed.react],
+    [feed.react, openAuthorProfile],
   );
 
   // Log a "view" the first time each post becomes meaningfully visible.
@@ -157,11 +193,27 @@ export function FeedScreen() {
           },
         ]}>
         <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandMark} />
-            <Text style={styles.brand}>
-              Guised<Text style={styles.brandAccent}> Up</Text>
-            </Text>
+          <View style={styles.headerTop}>
+            <View style={styles.brandRow}>
+              <View style={styles.brandMark} />
+              <Text style={styles.brand}>
+                Guised<Text style={styles.brandAccent}> Up</Text>
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setProfileView({profile: me, isSelf: true})}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open your profile"
+              style={({pressed}) => [styles.avatarBtn, pressed && styles.avatarBtnPressed]}>
+              {me ? (
+                <Avatar author={me} size={38} />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Text style={styles.avatarPlaceholderText}>♦</Text>
+                </View>
+              )}
+            </Pressable>
           </View>
           <Animated.Text
             style={[styles.tagline, {opacity: taglineOpacity, height: taglineHeight}]}
@@ -182,6 +234,22 @@ export function FeedScreen() {
       <Animated.View style={[styles.body, {opacity: bodyFade}]}>
         {renderBody()}
       </Animated.View>
+
+      {/* Compose is available from the feed (hidden while searching). */}
+      {!isSearchMode ? <Composer onPosted={handlePosted} /> : null}
+
+      <Toast
+        message={toast ?? ''}
+        visible={toast !== null}
+        onHide={() => setToast(null)}
+      />
+
+      <ProfileScreen
+        visible={profileView !== null}
+        profile={profileView?.profile ?? null}
+        isSelf={profileView?.isSelf ?? false}
+        onClose={() => setProfileView(null)}
+      />
     </SafeAreaView>
   );
 
@@ -299,6 +367,24 @@ const styles = StyleSheet.create({
     shadowOpacity: 0, // driven by scroll
   },
   header: {paddingHorizontal: spacing(4), paddingTop: spacing(2), paddingBottom: spacing(3)},
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  avatarBtn: {borderRadius: radius.pill},
+  avatarBtnPressed: {opacity: 0.7, transform: [{scale: 0.94}]},
+  avatarPlaceholder: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarPlaceholderText: {color: colors.accent, fontSize: 14},
   brandRow: {flexDirection: 'row', alignItems: 'center', gap: spacing(2.5)},
   brandMark: {
     width: 12,

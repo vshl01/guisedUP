@@ -13,17 +13,18 @@ import {animateLayout, popSpring} from '../utils/animations';
 import {Avatar} from './Avatar';
 import {AuthenticityPill} from './AuthenticityPill';
 import {SignalBars} from './SignalBars';
-import type {Post} from '../api/types';
+import type {Author, Post} from '../api/types';
 
 interface Props {
   post: Post;
   index?: number;
   onReact: (postId: number) => Promise<void>;
+  onOpenProfile?: (author: Author) => void;
 }
 
 const BURST = [-26, -14, 0, 14, 26]; // x-offsets for the heart particles
 
-function PostCardBase({post, index = 0, onReact}: Props) {
+function PostCardBase({post, index = 0, onReact, onOpenProfile}: Props) {
   // ---- Optimistic reaction state (instant tap, rolls back on failure) -------
   const [reacted, setReacted] = useState(false);
   const [count, setCount] = useState(post.reaction_count);
@@ -85,6 +86,7 @@ function PostCardBase({post, index = 0, onReact}: Props) {
   };
 
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const imgOpacity = useRef(new Animated.Value(0)).current;
   const onImgLoad = () => {
     setImgLoaded(true);
@@ -106,7 +108,12 @@ function PostCardBase({post, index = 0, onReact}: Props) {
         styles.card,
         {opacity: enter, transform: [{translateY}]},
       ]}>
-      <View style={styles.header}>
+      <Pressable
+        onPress={() => onOpenProfile?.(post.author)}
+        disabled={!onOpenProfile}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${post.author.name}'s profile`}
+        style={({pressed}) => [styles.header, pressed && onOpenProfile && styles.headerPressed]}>
         <Avatar author={post.author} />
         <View style={styles.headerText}>
           <View style={styles.nameRow}>
@@ -119,11 +126,11 @@ function PostCardBase({post, index = 0, onReact}: Props) {
             @{post.author.username ?? 'someone'} · {timeAgo(post.created_at)}
           </Text>
         </View>
-      </View>
+      </Pressable>
 
       <Text style={styles.body}>{post.body}</Text>
 
-      {post.image_url ? (
+      {post.image_url && !imgFailed ? (
         <View style={styles.imageWrap}>
           {!imgLoaded ? <View style={styles.imagePlaceholder} /> : null}
           <Animated.Image
@@ -131,6 +138,7 @@ function PostCardBase({post, index = 0, onReact}: Props) {
             style={[styles.image, {opacity: imgOpacity}]}
             resizeMode="cover"
             onLoad={onImgLoad}
+            onError={() => setImgFailed(true)}
           />
         </View>
       ) : null}
@@ -236,6 +244,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   header: {flexDirection: 'row', alignItems: 'center'},
+  headerPressed: {opacity: 0.6},
   headerText: {flex: 1, marginLeft: spacing(3)},
   nameRow: {flexDirection: 'row', alignItems: 'center', gap: spacing(2)},
   name: {...type.title, color: colors.ink, flexShrink: 1},

@@ -5,6 +5,15 @@ export interface Author {
   avatar_url: string | null;
 }
 
+/** The authenticated user, as returned by GET /api/me. */
+export interface Me {
+  id: number;
+  name: string;
+  username: string | null;
+  avatar_url: string | null;
+  email: string;
+}
+
 export interface RankingBreakdown {
   score: number;
   similarity: number;
