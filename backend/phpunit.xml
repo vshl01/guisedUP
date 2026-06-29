@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <!-- Fixed throwaway key so the suite runs on a fresh clone with no .env. -->
+        <env name="APP_KEY" value="base64:Gv1Qh3sJp7yR2tN6wXcZ0aB4dF8kL1mO5qS9uV3xY7E=" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <!-- Tests run against real Postgres+pgvector (the schema uses the vector
+             type and HNSW index, which SQLite cannot emulate). Host "db" resolves
+             inside the compose network. force="true" is CRITICAL: it overrides the
+             container's DB_DATABASE=guisedup so RefreshDatabase wipes the dedicated
+             guisedup_test database, never the seeded demo data. Run after `up` with:
+             docker compose exec app php artisan test -->
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <env name="DB_HOST" value="db" force="true"/>
+        <env name="DB_PORT" value="5432" force="true"/>
+        <env name="DB_DATABASE" value="guisedup_test" force="true"/>
+        <env name="DB_USERNAME" value="guisedup" force="true"/>
+        <env name="DB_PASSWORD" value="secret" force="true"/>
+        <!-- Embed in-process so the suite never depends on the Python service. -->
+        <env name="EMBEDDING_DRIVER" value="local" force="true"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>

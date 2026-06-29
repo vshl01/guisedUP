@@ -1,0 +1,51 @@
+# Guised Up — full local stack, 100% free & open source.
+#   db          Postgres 16 + pgvector  (SQL database AND vector DB in one)
+#   embeddings  Python FastAPI service  (text -> 384-d vector + authenticity)
+#   app         Laravel 13 API          (Sanctum auth, feed ranking, search)
+#
+# Bring it all up with:  docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: guisedup
+      POSTGRES_USER: guisedup
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5433:5432"   # host:container — 5433 on host to avoid clashing with a local Postgres
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guisedup -d guisedup"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  embeddings:
+    build: ./embedding-service
+    environment:
+      EMBEDDING_BACKEND: hashed   # set to "sentence_transformers" for the real model
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8001/health').status==200 else 1)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ./backend
+    # DB / embedding config comes from backend/.env (generated at first boot from
+    # .env.example). We deliberately do NOT set DB_* here: Laravel reads .env, and
+    # a shadowing OS env var would let the test runner's RefreshDatabase target the
+    # wrong database. See phpunit.xml's force="true" notes.
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+
+volumes:
+  dbdata:

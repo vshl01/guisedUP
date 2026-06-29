@@ -1,0 +1,25 @@
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets / env (committed examples only)
+.env
+**/.env
+!**/.env.example
+
+# Confidential brief — do not redistribute
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Node / RN (also covered by frontend/.gitignore)
+node_modules/
+
+# PHP (also covered by backend/.gitignore)
+/backend/vendor/

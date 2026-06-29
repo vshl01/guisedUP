@@ -1,0 +1,12 @@
+# Core service — tiny, fast, free, no model downloads.
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+pydantic==2.7.4
+
+# Test deps
+pytest==8.2.2
+httpx==0.27.0
+
+# Optional real-model backend (EMBEDDING_BACKEND=sentence_transformers).
+# Left commented so the default image stays small and offline-friendly.
+# sentence-transformers==2.7.0
