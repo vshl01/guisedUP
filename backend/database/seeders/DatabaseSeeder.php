@@ -21,6 +21,14 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Idempotent: if the demo world already exists (e.g. `docker compose up`
+        // re-run against a persisted volume), don't re-seed and crash on the
+        // unique-email constraint — just no-op so the API still boots cleanly.
+        if (User::where('email', 'alex@guisedup.test')->exists()) {
+            $this->command?->info('Demo data already present — skipping seed.');
+            return;
+        }
+
         $embeddings = app(EmbeddingClient::class);
 
         // ---- Users (2+ required; we seed 4 to make ranking visible) ----------

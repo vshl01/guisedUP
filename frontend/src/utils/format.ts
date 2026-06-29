@@ -1,5 +1,5 @@
 /** "time ago" formatting and avatar helpers — no external date lib needed. */
-import {avatarPalette} from '../theme';
+import {avatarPalette, avatarPaletteAlt} from '../theme';
 
 export function timeAgo(iso: string): string {
   const then = new Date(iso).getTime();
@@ -44,10 +44,19 @@ export function initials(name: string, username: string | null): string {
   return source.slice(0, 2).toUpperCase();
 }
 
-export function avatarColor(seed: string): string {
+function avatarIndex(seed: string): number {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
     hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   }
-  return avatarPalette[Math.abs(hash) % avatarPalette.length];
+  return Math.abs(hash) % avatarPalette.length;
+}
+
+export function avatarColor(seed: string): string {
+  return avatarPalette[avatarIndex(seed)];
+}
+
+/** Complementary lighter hue for the avatar's highlight overlay. */
+export function avatarColorAlt(seed: string): string {
+  return avatarPaletteAlt[avatarIndex(seed)];
 }

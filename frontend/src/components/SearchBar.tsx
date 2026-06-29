@@ -1,12 +1,14 @@
-import React from 'react';
+import React, {useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
-import {colors, radius, spacing, type} from '../theme';
+import {colors, radius, shadow, spacing, type} from '../theme';
+import {springConfig} from '../utils/animations';
 
 interface Props {
   value: string;
@@ -17,15 +19,41 @@ interface Props {
 }
 
 export function SearchBar({value, onChangeText, onSubmit, onClear, searching}: Props) {
+  const [focused, setFocused] = useState(false);
+  const focus = useRef(new Animated.Value(0)).current;
+
+  const animateFocus = (to: number) => {
+    Animated.spring(focus, {...springConfig, toValue: to, useNativeDriver: false}).start();
+  };
+
+  const borderColor = focus.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.border, colors.accent],
+  });
+  const scale = focus.interpolate({inputRange: [0, 1], outputRange: [1, 1.012]});
+
   return (
     <View style={styles.wrap}>
-      <View style={styles.field}>
-        <SearchIcon />
+      <Animated.View
+        style={[
+          styles.field,
+          focused && shadow.soft,
+          {borderColor, transform: [{scale}]},
+        ]}>
+        <SearchIcon active={focused} />
         <TextInput
           style={styles.input}
           value={value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmit}
+          onFocus={() => {
+            setFocused(true);
+            animateFocus(1);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            animateFocus(0);
+          }}
           placeholder="Try “funny travel stories from last week”"
           placeholderTextColor={colors.faint}
           returnKeyType="search"
@@ -33,7 +61,7 @@ export function SearchBar({value, onChangeText, onSubmit, onClear, searching}: P
           autoCorrect={false}
         />
         {searching ? (
-          <ActivityIndicator size="small" color={colors.muted} />
+          <ActivityIndicator size="small" color={colors.accent} />
         ) : value.length > 0 ? (
           <Pressable onPress={onClear} hitSlop={10} accessibilityLabel="Clear search">
             <View style={styles.clear}>
@@ -42,16 +70,17 @@ export function SearchBar({value, onChangeText, onSubmit, onClear, searching}: P
             </View>
           </Pressable>
         ) : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }
 
-function SearchIcon() {
+function SearchIcon({active}: {active: boolean}) {
+  const tint = active ? colors.accent : colors.muted;
   return (
     <View style={styles.icon}>
-      <View style={styles.iconCircle} />
-      <View style={styles.iconHandle} />
+      <View style={[styles.iconCircle, {borderColor: tint}]} />
+      <View style={[styles.iconHandle, {backgroundColor: tint}]} />
     </View>
   );
 }
@@ -63,10 +92,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     paddingHorizontal: spacing(4),
-    height: 46,
+    height: 48,
     gap: spacing(2.5),
   },
   input: {flex: 1, ...type.body, color: colors.ink, padding: 0},

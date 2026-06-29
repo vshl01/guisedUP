@@ -123,6 +123,17 @@ A single, intentionally designed **Feed screen**: paginated feed with **infinite
 optional image, time-ago, **reaction button** with optimistic update, authenticity badge), and
 graceful **loading / empty / error** states with retry.
 
+**UI polish (built on RN's core `Animated`/`LayoutAnimation` — zero native deps, so the build
+stays solid):**
+- **Staggered card entrance** (fade + rise) and a **reaction "pop" + floating-heart burst**.
+- **"Why this"** — an expandable, animated breakdown of the four ranking signals per post
+  (similarity / relationship / authenticity / recency), making the feed's logic legible. This is
+  the product thesis, visualized.
+- **Shimmer skeletons** while loading instead of a bare spinner; animated empty/error states.
+- **Collapsing header** on scroll, **focus-animated search bar**, and feed↔search **cross-fade**.
+- **View tracking** — posts log a `view` interaction as they scroll into view, feeding the
+  relationship-depth signal (the `POST /api/interactions` `view` type, now wired end-to-end).
+
 ```bash
 cd frontend
 npm install
